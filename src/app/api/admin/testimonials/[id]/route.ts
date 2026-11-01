@@ -5,8 +5,9 @@ import { Prisma } from '@prisma/client'
 
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const resolvedParams = await params
   try {
     const isAuthorized = await isAdminAuthorized(request)
     if (!isAuthorized) {
@@ -25,7 +26,7 @@ export async function PATCH(
     if (displayOrder !== undefined) data.displayOrder = displayOrder
 
     const testimonial = await prisma.testimonial.update({
-      where: { id: params.id },
+      where: { id: resolvedParams.id },
       data,
     })
 
@@ -38,8 +39,9 @@ export async function PATCH(
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const resolvedParams = await params
   try {
     const isAuthorized = await isAdminAuthorized(request)
     if (!isAuthorized) {
@@ -47,7 +49,7 @@ export async function DELETE(
     }
 
     await prisma.testimonial.delete({
-      where: { id: params.id },
+      where: { id: resolvedParams.id },
     })
     return NextResponse.json({ success: true })
   } catch (error) {

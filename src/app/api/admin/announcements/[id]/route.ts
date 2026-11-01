@@ -7,11 +7,12 @@ export const dynamic = 'force-dynamic'
 // GET - Get single announcement
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const resolvedParams = await params
   try {
     const announcement = await prisma.announcement.findUnique({
-      where: { id: params.id }
+      where: { id: resolvedParams.id }
     })
 
     if (!announcement) {
@@ -34,8 +35,9 @@ export async function GET(
 // PUT - Update announcement
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const resolvedParams = await params
   try {
     const isAuthorized = await isAdminAuthorized(request)
     if (!isAuthorized) {
@@ -49,7 +51,7 @@ export async function PUT(
     const { title, content, type, isActive, priority, startDate, endDate } = body
 
     const announcement = await prisma.announcement.update({
-      where: { id: params.id },
+      where: { id: resolvedParams.id },
       data: {
         title,
         content,
@@ -74,8 +76,9 @@ export async function PUT(
 // DELETE - Delete announcement
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const resolvedParams = await params
   try {
     const isAuthorized = await isAdminAuthorized(request)
     if (!isAuthorized) {
@@ -86,7 +89,7 @@ export async function DELETE(
     }
 
     await prisma.announcement.delete({
-      where: { id: params.id }
+      where: { id: resolvedParams.id }
     })
 
     return NextResponse.json({ success: true })

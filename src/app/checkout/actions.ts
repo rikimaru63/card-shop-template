@@ -1,5 +1,9 @@
 "use server"
 
+import { getServerSession } from "next-auth"
+import { authOptions } from "@/lib/auth"
+import { ownedOrderWhere } from "@/lib/order-access"
+import { checkoutAddressSchema, priceCart, validateCart } from "@/lib/checkout-security"
 import { prisma } from "@/lib/prisma"
 import { revalidatePath } from "next/cache"
 import { sendInvoiceEmail } from "@/lib/email"
@@ -133,11 +137,19 @@ export async function createOrder(input: CreateOrderInput): Promise<{
   message?: string
 }> {
   try {
-    const { items, email, shippingAddress, saveAddress } = input
+    const { items: rawItems, shippingAddress: rawAddress, saveAddress } = input
+    const shippingAddress = checkoutAddressSchema.parse(rawAddress)
+    const clientItems = validateCart(rawItems)
+    const products = await prisma.product.findMany({ where: { id: { in: clientItems.map(item => item.productId) } }, include: { images: { take: 1, orderBy: { order: "asc" } } } })
+    const items = priceCart(clientItems, products)
+    const session = await getServerSession(authOptions)
 
     if (!items || items.length === 0) {
       return { success: false, message: "Your cart is empty" }
     }
+
+    if (!session?.user?.email) return { success: false, message: "Please sign in to place an order." }
+    const email = session.user.email
 
     // Find user by email
     const user = await prisma.user.findUnique({
@@ -337,8 +349,10 @@ export async function createOrder(input: CreateOrderInput): Promise<{
 
 export async function getOrderByNumber(orderNumber: string) {
   try {
-    const order = await prisma.order.findUnique({
-      where: { orderNumber },
+    const where = await ownedOrderWhere(orderNumber)
+    if (!where) return null
+    const order = await prisma.order.findFirst({
+      where,
       include: {
         items: {
           include: {
@@ -374,8 +388,10 @@ export async function cancelOrder(orderNumber: string): Promise<{
   message?: string
 }> {
   try {
-    const order = await prisma.order.findUnique({
-      where: { orderNumber },
+    const where = await ownedOrderWhere(orderNumber)
+    if (!where) return { success: false, message: "Order not found" }
+    const order = await prisma.order.findFirst({
+      where,
       include: { items: true }
     })
 
@@ -442,8 +458,10 @@ export async function confirmPayment(orderNumber: string): Promise<{
   message?: string
 }> {
   try {
-    const order = await prisma.order.findUnique({
-      where: { orderNumber },
+    const where = await ownedOrderWhere(orderNumber)
+    if (!where) return { success: false, message: "Order not found" }
+    const order = await prisma.order.findFirst({
+      where,
       include: { items: true }
     })
 
@@ -524,6 +542,8 @@ export async function confirmPayment(orderNumber: string): Promise<{
 // Get user's saved addresses
 export async function getUserAddresses(userId: string) {
   try {
+    const session = await getServerSession(authOptions)
+    if (!session?.user?.id || session.user.id !== userId) return []
     const addresses = await prisma.address.findMany({
       where: { userId },
       orderBy: [

@@ -5,11 +5,12 @@ import { isAdminAuthorized } from '@/lib/admin-auth'
 // GET - Fetch single order
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const resolvedParams = await params
   try {
     const order = await prisma.order.findUnique({
-      where: { id: params.id },
+      where: { id: resolvedParams.id },
       include: {
         user: {
           select: {
@@ -57,8 +58,9 @@ export async function GET(
 // PATCH - Update order status
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const resolvedParams = await params
   try {
     const isAuthorized = await isAdminAuthorized(request)
     if (!isAuthorized) {
@@ -87,7 +89,7 @@ export async function PATCH(
       updateData.paymentStatus = paymentStatus
       // Also update payment record if exists
       const order = await prisma.order.findUnique({
-        where: { id: params.id },
+        where: { id: resolvedParams.id },
         include: { payment: true }
       })
       if (order?.payment) {
@@ -107,7 +109,7 @@ export async function PATCH(
     }
 
     const updatedOrder = await prisma.order.update({
-      where: { id: params.id },
+      where: { id: resolvedParams.id },
       data: updateData,
       include: {
         user: {
@@ -144,8 +146,9 @@ export async function PATCH(
 // DELETE - Delete order
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const resolvedParams = await params
   try {
     const isAuthorized = await isAdminAuthorized(request)
     if (!isAuthorized) {
@@ -157,9 +160,9 @@ export async function DELETE(
 
     // Delete related records first, then order
     await prisma.$transaction(async (tx) => {
-      await tx.orderItem.deleteMany({ where: { orderId: params.id } })
-      await tx.payment.deleteMany({ where: { orderId: params.id } })
-      await tx.order.delete({ where: { id: params.id } })
+      await tx.orderItem.deleteMany({ where: { orderId: resolvedParams.id } })
+      await tx.payment.deleteMany({ where: { orderId: resolvedParams.id } })
+      await tx.order.delete({ where: { id: resolvedParams.id } })
     })
 
     return NextResponse.json({ success: true })

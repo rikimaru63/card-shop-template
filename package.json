@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && prisma db push && next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "next lint",
     "db:push": "prisma db push",
@@ -12,7 +12,8 @@
     "db:studio": "prisma studio",
     "db:generate": "prisma generate",
     "db:seed": "tsx prisma/seed.ts",
-    "postinstall": "prisma generate || true"
+    "postinstall": "prisma generate || true",
+    "test:security": "tsx tests/admin-session-check.ts && tsx tests/checkout-security-check.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -59,40 +60,44 @@
     "class-variance-authority": "^0.7.0",
     "cloudinary": "^2.5.1",
     "clsx": "^2.0.0",
-    "cmdk": "^0.2.0",
+    "cmdk": "1.1.1",
     "date-fns": "^2.30.0",
     "embla-carousel-autoplay": "^8.6.0",
     "embla-carousel-react": "^8.6.0",
     "framer-motion": "^12.38.0",
-    "lucide-react": "^0.294.0",
-    "next": "14.0.4",
+    "lucide-react": "0.468.0",
+    "next": "15.5.28",
     "next-auth": "^4.24.13",
     "next-themes": "^0.2.1",
     "pg": "^8.11.3",
     "qrcode.react": "^4.0.1",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
+    "react": "19.2.9",
+    "react-dom": "19.2.9",
     "react-hook-form": "^7.48.2",
     "recharts": "^2.10.3",
     "resend": "^6.5.2",
     "tailwind-merge": "^2.2.0",
     "tailwindcss-animate": "^1.0.7",
     "zod": "^3.22.4",
-    "zustand": "^4.5.7"
+    "zustand": "^4.5.7",
+    "sharp": "0.35.5"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20.10.5",
-    "@types/react": "^18.2.45",
-    "@types/react-dom": "^18.2.18",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
     "autoprefixer": "^10.4.16",
     "dotenv": "^17.2.3",
     "eslint": "^8.56.0",
-    "eslint-config-next": "14.0.4",
+    "eslint-config-next": "15.5.28",
     "postcss": "^8.4.32",
     "prisma": "^5.7.1",
     "tailwindcss": "^3.4.0",
     "tsx": "^4.20.6",
     "typescript": "^5.3.3"
+  },
+  "overrides": {
+    "sharp": "0.35.5"
   }
 }

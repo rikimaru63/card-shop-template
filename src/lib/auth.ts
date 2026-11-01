@@ -3,6 +3,7 @@ import { PrismaAdapter } from "@next-auth/prisma-adapter"
 import CredentialsProvider from "next-auth/providers/credentials"
 import { prisma } from "@/lib/prisma"
 import bcrypt from "bcryptjs"
+import { configuredAdminAudience } from "@/lib/admin-session"
 
 // Determine if we're using HTTPS
 const useSecureCookies = process.env.NEXTAUTH_URL?.startsWith('https://') ?? false
@@ -11,7 +12,8 @@ export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma),
   cookies: {
     sessionToken: {
-      name: useSecureCookies ? '__Secure-next-auth.session-token' : 'next-auth.session-token',
+      // Preserve existing sessions while HTTPS upgrades their Secure flag.
+      name: 'next-auth.session-token',
       options: {
         httpOnly: true,
         sameSite: 'lax',
@@ -20,7 +22,7 @@ export const authOptions: NextAuthOptions = {
       },
     },
     callbackUrl: {
-      name: useSecureCookies ? '__Secure-next-auth.callback-url' : 'next-auth.callback-url',
+      name: 'next-auth.callback-url',
       options: {
         sameSite: 'lax',
         path: '/',
@@ -28,7 +30,7 @@ export const authOptions: NextAuthOptions = {
       },
     },
     csrfToken: {
-      name: useSecureCookies ? '__Host-next-auth.csrf-token' : 'next-auth.csrf-token',
+      name: 'next-auth.csrf-token',
       options: {
         httpOnly: true,
         sameSite: 'lax',
@@ -78,6 +80,7 @@ export const authOptions: NextAuthOptions = {
           email: user.email,
           name: user.name,
           image: user.image,
+          role: user.role,
         }
       }
     })
@@ -94,12 +97,16 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id
+        token.role = user.role
+        token.adminAudience = configuredAdminAudience()
       }
       return token
     },
     async session({ session, token }) {
       if (session.user) {
         session.user.id = token.id as string
+        session.user.role = typeof token.role === "string" ? token.role : undefined
+        session.user.adminAudience = typeof token.adminAudience === "string" ? token.adminAudience : undefined
       }
       return session
     }

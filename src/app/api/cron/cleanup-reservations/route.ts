@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server"
+import { isAdminAuthorized } from "@/lib/admin-auth"
+import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { revalidatePath } from "next/cache"
 
@@ -7,14 +8,14 @@ import { revalidatePath } from "next/cache"
 // 2. External cron services (e.g., cron-job.org)
 // 3. Manual trigger via admin panel
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   try {
     // Optional: Verify cron secret for security
     const authHeader = request.headers.get("authorization")
     const cronSecret = process.env.CRON_SECRET
 
     // If CRON_SECRET is set, require authorization
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    if (!(cronSecret && authHeader === `Bearer ${cronSecret}`) && !await isAdminAuthorized(request)) {
       return NextResponse.json(
         { error: "Unauthorized" },
         { status: 401 }
@@ -37,13 +38,13 @@ export async function GET(request: Request) {
 }
 
 // POST method for manual triggers
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
     // Verify admin authorization for manual triggers
     const authHeader = request.headers.get("authorization")
     const adminSecret = process.env.ADMIN_API_KEY || process.env.CRON_SECRET
 
-    if (adminSecret && authHeader !== `Bearer ${adminSecret}`) {
+    if (!(adminSecret && authHeader === `Bearer ${adminSecret}`) && !await isAdminAuthorized(request)) {
       return NextResponse.json(
         { error: "Unauthorized" },
         { status: 401 }

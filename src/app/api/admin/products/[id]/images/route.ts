@@ -8,11 +8,12 @@ export const dynamic = 'force-dynamic'
 // GET - Get all images for a product
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const resolvedParams = await params
   try {
     const images = await prisma.productImage.findMany({
-      where: { productId: params.id },
+      where: { productId: resolvedParams.id },
       orderBy: { order: 'asc' }
     })
 
@@ -29,8 +30,9 @@ export async function GET(
 // POST - Add image to product
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const resolvedParams = await params
   try {
     const isAuthorized = await isAdminAuthorized(request)
     if (!isAuthorized) {
@@ -42,7 +44,7 @@ export async function POST(
 
     // Check if product exists
     const product = await prisma.product.findUnique({
-      where: { id: params.id }
+      where: { id: resolvedParams.id }
     })
 
     if (!product) {
@@ -75,11 +77,11 @@ export async function POST(
     // Upload to Cloudinary
     const bytes = await file.arrayBuffer()
     const buffer = Buffer.from(bytes)
-    const uploadResult = await uploadImage(buffer, `products/${params.id}`)
+    const uploadResult = await uploadImage(buffer, `products/${resolvedParams.id}`)
 
     // Get the highest order number for this product
     const lastImage = await prisma.productImage.findFirst({
-      where: { productId: params.id },
+      where: { productId: resolvedParams.id },
       orderBy: { order: 'desc' }
     })
     const nextOrder = lastImage ? lastImage.order + 1 : 0
@@ -90,7 +92,7 @@ export async function POST(
         url: uploadResult.url,
         alt: alt,
         order: nextOrder,
-        productId: params.id
+        productId: resolvedParams.id
       }
     })
 
@@ -110,8 +112,9 @@ export async function POST(
 // PUT - Update image order
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const resolvedParams = await params
   try {
     const isAuthorized = await isAdminAuthorized(request)
     if (!isAuthorized) {
@@ -135,7 +138,7 @@ export async function PUT(
     await Promise.all(
       images.map(({ id, order }) =>
         prisma.productImage.update({
-          where: { id, productId: params.id },
+          where: { id, productId: resolvedParams.id },
           data: { order }
         })
       )
@@ -154,8 +157,9 @@ export async function PUT(
 // DELETE - Delete image
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const resolvedParams = await params
   try {
     const isAuthorized = await isAdminAuthorized(request)
     if (!isAuthorized) {
@@ -180,7 +184,7 @@ export async function DELETE(
       where: { id: imageId }
     })
 
-    if (!image || image.productId !== params.id) {
+    if (!image || image.productId !== resolvedParams.id) {
       return NextResponse.json(
         { error: '画像が見つかりません' },
         { status: 404 }

@@ -1,0 +1,14 @@
+.git
+node_modules
+.next
+.env*
+*.db
+*.sqlite*
+*.pem
+*.key
+.local
+evidence
+coverage
+test-results
+playwright-report
+prisma/seed*

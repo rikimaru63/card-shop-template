@@ -1,0 +1,41 @@
+services:
+  app:
+    image: card-shop-template:${SOURCE_COMMIT:?Exact source commit is required}
+    pull_policy: never
+    restart: unless-stopped
+    user: "1000:1000"
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    env_file:
+      - path: /opt/vps-apps/card-shop-template/runtime.env
+        format: raw
+    volumes:
+      - "/opt/vps-app-assets/card-shop-template/current/static:/app/.next/static:ro"
+    expose: ["3000"]
+    networks: [coolify]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=coolify"
+      - "traefik.http.services.card-shop-template-vps.loadbalancer.server.port=3000"
+      - "traefik.http.middlewares.card-shop-template-vps-security.headers.customrequestheaders.x-middleware-subrequest="
+      - "traefik.http.middlewares.card-shop-template-vps-security.headers.contenttypenosniff=true"
+      - "traefik.http.middlewares.card-shop-template-vps-security.headers.stsseconds=86400"
+      - "traefik.http.middlewares.card-shop-template-vps-security.headers.referrerpolicy=strict-origin-when-cross-origin"
+      - "traefik.http.routers.card-shop-template-vps-http.rule=Host(`ms84ckkgwo4s0s4gsc00kwc8.162.43.50.163.sslip.io`)"
+      - "traefik.http.routers.card-shop-template-vps-http.entrypoints=http"
+      - "traefik.http.routers.card-shop-template-vps-http.priority=5000"
+      - "traefik.http.routers.card-shop-template-vps-http.service=card-shop-template-vps"
+      - "traefik.http.routers.card-shop-template-vps-http.middlewares=redirect-to-https@docker"
+      - "traefik.http.routers.card-shop-template-vps-https.rule=Host(`ms84ckkgwo4s0s4gsc00kwc8.162.43.50.163.sslip.io`)"
+      - "traefik.http.routers.card-shop-template-vps-https.entrypoints=https"
+      - "traefik.http.routers.card-shop-template-vps-https.priority=5000"
+      - "traefik.http.routers.card-shop-template-vps-https.service=card-shop-template-vps"
+      - "traefik.http.routers.card-shop-template-vps-https.tls=true"
+      - "traefik.http.routers.card-shop-template-vps-https.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.card-shop-template-vps-https.middlewares=card-shop-template-vps-security"
+networks:
+  coolify:
+    external: true

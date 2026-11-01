@@ -1,72 +1,39 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { getToken } from 'next-auth/jwt';
+import { NextRequest, NextResponse } from 'next/server'
+import { getToken } from 'next-auth/jwt'
+import { ADMIN_SESSION_TTL_SECONDS, createAdminSession, isAdminRole, matchesAdminCredentials, verifyAdminSession } from '@/lib/admin-session'
 
-// Cookie name for admin session
-const ADMIN_SESSION_COOKIE = 'admin-session';
-
-export async function middleware(req: NextRequest) {
-  const { pathname } = req.nextUrl;
-
-  // Admin routes (pages and API) - Basic Auth with session cookie
+export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl
   if (pathname.startsWith('/admin') || pathname.startsWith('/api/admin')) {
-    const user = process.env.ADMIN_USER || 'admin';
-    const password = process.env.ADMIN_PASSWORD || 'password';
-
-    // Check for existing admin session cookie first
-    const adminSession = req.cookies.get(ADMIN_SESSION_COOKIE);
-    if (adminSession?.value === 'authenticated') {
-      return NextResponse.next();
+    const secret = process.env.NEXTAUTH_SECRET
+    if (!secret) return new NextResponse('Server misconfigured', { status: 500 })
+    const audience = (request.headers.get('host') || request.nextUrl.host).toLowerCase()
+    const cookie = request.cookies.get('admin-session')?.value
+    if (cookie && await verifyAdminSession(cookie, secret, audience)) return NextResponse.next()
+    const siteToken = await getToken({ req: request, secret, cookieName: 'next-auth.session-token' })
+    if (isAdminRole(siteToken?.role) && siteToken?.adminAudience === audience) return NextResponse.next()
+    if (matchesAdminCredentials(request.headers.get('authorization'), process.env)) {
+      const response = NextResponse.next()
+      response.cookies.set('admin-session', await createAdminSession(secret, audience), {
+        httpOnly: true,
+        secure: process.env.NEXTAUTH_URL?.startsWith('https://') ?? false,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: ADMIN_SESSION_TTL_SECONDS,
+      })
+      return response
     }
-
-    // Check Basic Auth
-    const basicAuth = req.headers.get('authorization');
-    if (basicAuth) {
-      try {
-        const authValue = basicAuth.split(' ')[1];
-        const [providedUser, providedPassword] = atob(authValue).split(':');
-
-        if (providedUser === user && providedPassword === password) {
-          // Set admin session cookie for future requests
-          const response = NextResponse.next();
-          response.cookies.set(ADMIN_SESSION_COOKIE, 'authenticated', {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'lax',
-            path: '/',
-            maxAge: 60 * 60 * 24, // 24 hours
-          });
-          return response;
-        }
-      } catch {
-        // Invalid base64 encoding
-      }
-    }
-
-    return new NextResponse('Unauthorized', {
-      status: 401,
-      headers: {
-        'WWW-Authenticate': 'Basic realm="Secure Area"',
-      },
-    });
+    return new NextResponse('Unauthorized', { status: 401, headers: { 'WWW-Authenticate': 'Basic realm="Secure Area"' } })
   }
-
-  // Protected routes - Require authentication
   if (pathname.startsWith('/account') || pathname.startsWith('/checkout')) {
-    const token = await getToken({
-      req,
-      secret: process.env.NEXTAUTH_SECRET
-    });
-
+    const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET, cookieName: 'next-auth.session-token' })
     if (!token) {
-      const signInUrl = new URL('/auth/signin', req.url);
-      signInUrl.searchParams.set('callbackUrl', pathname);
-      return NextResponse.redirect(signInUrl);
+      const signIn = new URL('/auth/signin', request.url)
+      signIn.searchParams.set('callbackUrl', pathname)
+      return NextResponse.redirect(signIn)
     }
   }
-
-  return NextResponse.next();
+  return NextResponse.next()
 }
 
-export const config = {
-  matcher: ['/admin/:path*', '/api/admin/:path*', '/account/:path*', '/checkout/:path*'],
-};
+export const config = { matcher: ['/admin/:path*', '/api/admin/:path*', '/account/:path*', '/checkout/:path*'] }

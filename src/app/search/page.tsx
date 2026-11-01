@@ -204,7 +204,7 @@ export default function SearchPage() {
             <div className="mt-4 flex items-center justify-between">
               <p className="text-sm text-muted-foreground">
                 Found <span className="font-semibold text-foreground">{sortedResults.length}</span> results 
-                for "<span className="font-semibold text-foreground">{searchQuery}</span>"
+                for &quot;<span className="font-semibold text-foreground">{searchQuery}</span>&quot;
               </p>
               <Link href="/products">
                 <Button variant="ghost" size="sm">
